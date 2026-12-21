@@ -91,7 +91,49 @@ class Engine {
   template <EventSink S>
   void on_replace(const ReplaceOrder& in, S& sink) {
     begin(in.ts_ns);
-    return reject(sink, in.participant, in.orig_cl_ord_id, Side::Buy, in.price, RejectReason::UnknownOrder);
+    detail::Order* cur = idx_.find(in.participant, in.orig_cl_ord_id);
+    if (!cur)
+      return reject(sink, in.participant, in.orig_cl_ord_id, Side::Buy, in.price, RejectReason::UnknownOrder);
+    const Side side = cur->side;
+    auto rej = [&](RejectReason r) {
+      reject(sink, in.participant, in.orig_cl_ord_id, side, in.price, r, cur->order_id);
+    };
+    if (!price_ok(in.price)) return rej(RejectReason::InvalidPrice);
+    if (!qty_ok(in.qty)) return rej(RejectReason::InvalidQty);
+    if (in.new_cl_ord_id != in.orig_cl_ord_id && idx_.find(in.participant, in.new_cl_ord_id))
+      return rej(RejectReason::DuplicateClOrdId);
+    if (in.price == cur->price && in.qty == cur->leaves) return rej(RejectReason::NoChange);
+
+    if (in.price == cur->price && in.qty < cur->leaves) {  // keep priority
+      touch(side, cur->price);
+      book(side).shrink(cur, in.qty);
+      idx_.erase(in.participant, in.orig_cl_ord_id);
+      cur->cl_ord_id = in.new_cl_ord_id;
+      idx_.insert(in.participant, in.new_cl_ord_id, cur);
+      report(sink, *cur, ExecType::Replaced);
+      emit_deltas(sink);
+      return;
+    }
+    // Loses priority: re-enter as a fresh GTC limit under the same order_id.
+    const Qty avail = crossable(side, true, in.price);
+    if (avail < in.qty) {  // would rest
+      const detail::Level* old = book(side).find(cur->price);
+      const bool empties = old && old->count == 1 && in.price != cur->price;
+      if (!pool_ok(side, in.price, true, empties)) return rej(RejectReason::PoolExhausted);
+    }
+    touch(side, cur->price);
+    detail::Order o = *cur;
+    book(side).unlink(cur);
+    idx_.erase(in.participant, in.orig_cl_ord_id);
+    pool_.free(cur);
+    o.prev = o.next = nullptr;
+    o.cl_ord_id = in.new_cl_ord_id;
+    o.price = in.price;
+    o.leaves = in.qty;
+    report(sink, o, ExecType::Replaced);
+    match(sink, o, true, in.price);
+    if (o.leaves > 0) rest(o);
+    emit_deltas(sink);
   }
 
   BookSnapshot snapshot(std::size_t depth) const {

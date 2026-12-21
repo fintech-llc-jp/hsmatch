@@ -27,7 +27,10 @@ HSMATCH_TEST(no_allocation_over_ten_thousand_mixed_inputs) {
     const std::uint64_t r = next() >> 33;
     const std::uint32_t part = static_cast<std::uint32_t>(r % 3);
     const std::uint64_t id = (r >> 4) % 60;
-    if (r % 10 < 6) {
+    if (r % 10 >= 8) {
+      e.on_replace(ReplaceOrder{part, id, (r >> 25) % 60, static_cast<Price>(95 + (r >> 13) % 11),
+                                static_cast<Qty>(1 + (r >> 17) % 20), i}, sink);
+    } else if (r % 10 < 6) {
       NewOrder o{part, id, (r >> 9) % 2 ? Side::Buy : Side::Sell, OrdType::Limit,
                  static_cast<Tif>(1 + (r >> 11) % 3), static_cast<Price>(95 + (r >> 13) % 11),
                  static_cast<Qty>(1 + (r >> 17) % 20), i};
