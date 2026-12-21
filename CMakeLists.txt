@@ -28,6 +28,19 @@ target_include_directories(hsmatch_schema SYSTEM INTERFACE
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/schema/generated/cpp>)
 target_link_libraries(hsmatch_schema INTERFACE hsmatch::core)
 
+# The adapter links the sibling hsmsg checkout (add_subdirectory). Disable with
+# -DHSMATCH_BUILD_ADAPTER=OFF to build only the core, schema and codec.
+option(HSMATCH_BUILD_ADAPTER "Build the hsmsg adapter" ON)
+if(HSMATCH_BUILD_ADAPTER)
+  if(NOT EXISTS "${HSMATCH_HSMSG_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "hsmsg not found at ${HSMATCH_HSMSG_DIR}; set HSMATCH_HSMSG_DIR or -DHSMATCH_BUILD_ADAPTER=OFF")
+  endif()
+  add_subdirectory("${HSMATCH_HSMSG_DIR}" hsmsg)
+  add_library(hsmatch_adapter INTERFACE)
+  add_library(hsmatch::adapter ALIAS hsmatch_adapter)
+  target_link_libraries(hsmatch_adapter INTERFACE hsmatch::core hsmatch::schema hsmsg::hsmsg)
+endif()
+
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()
   add_subdirectory(tests)
