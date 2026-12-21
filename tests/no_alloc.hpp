@@ -31,6 +31,11 @@ struct AllocCounter {
 }  // namespace hsmatch_test
 
 #if HSMATCH_ALLOC_HOOK
+// The replacement pairs malloc with free on purpose; some GCC versions flag the
+// inlined pair as a mismatch under -O2.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wmismatched-new-delete"
+#endif
 void* operator new(std::size_t n) {
   hsmatch_test::g_alloc_count.fetch_add(1, std::memory_order_relaxed);
   if (void* p = std::malloc(n ? n : 1)) return p;
