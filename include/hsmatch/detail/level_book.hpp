@@ -2,12 +2,11 @@
 
 // One side of the book: price levels in a contiguous array sorted WORST -> BEST
 // (best at the back), found by binary search, bounded by max_levels. Storage is
-// reserved at construction; nothing allocates afterwards. Orders form an
+// allocated at construction; nothing allocates afterwards. Orders form an
 // intrusive FIFO per level. Level pointers are invalidated by push_back/unlink.
 
-#include <algorithm>
 #include <cstdint>
-#include <vector>
+#include <memory>
 
 #include "hsmatch/detail/order_pool.hpp"
 
@@ -23,75 +22,81 @@ struct Level {
 
 class LevelBook {
  public:
-  LevelBook(Side side, std::uint32_t max_levels) : side_(side), max_(max_levels) {
-    levels_.reserve(max_levels);
-  }
+  LevelBook(Side side, std::uint32_t max_levels)
+      : side_(side), max_(max_levels), levels_(new Level[max_levels]) {}
 
-  bool empty() const noexcept { return levels_.empty(); }
-  std::uint32_t size() const noexcept { return static_cast<std::uint32_t>(levels_.size()); }
-  const Level* best() const noexcept { return levels_.empty() ? nullptr : &levels_.back(); }
+  bool empty() const noexcept { return n_ == 0; }
+  std::uint32_t size() const noexcept { return n_; }
+  const Level* best() const noexcept { return n_ == 0 ? nullptr : &levels_[n_ - 1]; }
   // rank 0 = best.
-  const Level& rank(std::uint32_t i) const noexcept { return levels_[levels_.size() - 1 - i]; }
+  const Level& rank(std::uint32_t i) const noexcept { return levels_[n_ - 1 - i]; }
   const Level* find(Price p) const noexcept {
-    auto it = lower(p);
-    return (it != levels_.end() && it->price == p) ? &*it : nullptr;
+    const std::uint32_t i = lower(p);
+    return (i < n_ && levels_[i].price == p) ? &levels_[i] : nullptr;
   }
 
   // Appends to the FIFO of o->price, creating the level if needed. Returns false
   // (and changes nothing) if a new level is needed and none is free.
   bool push_back(Order* o) {
-    auto it = lower(o->price);
-    if (it == levels_.end() || it->price != o->price) {
-      if (levels_.size() >= max_) return false;
-      it = levels_.insert(it, Level{o->price, 0, 0, nullptr, nullptr});  // capacity reserved: no allocation
+    std::uint32_t i = lower(o->price);
+    if (i >= n_ || levels_[i].price != o->price) {
+      if (n_ >= max_) return false;
+      for (std::uint32_t j = n_; j > i; --j) levels_[j] = levels_[j - 1];
+      levels_[i] = Level{o->price, 0, 0, nullptr, nullptr};
+      ++n_;
     }
-    o->prev = it->tail;
+    Level& l = levels_[i];
+    o->prev = l.tail;
     o->next = nullptr;
-    if (it->tail) it->tail->next = o; else it->head = o;
-    it->tail = o;
-    it->qty += o->leaves;
-    ++it->count;
+    if (l.tail) l.tail->next = o; else l.head = o;
+    l.tail = o;
+    l.qty += o->leaves;
+    ++l.count;
     return true;
   }
 
   // Removes o from its level (erasing the level if it becomes empty).
   void unlink(Order* o) {
-    auto it = lower(o->price);
-    if (o->prev) o->prev->next = o->next; else it->head = o->next;
-    if (o->next) o->next->prev = o->prev; else it->tail = o->prev;
-    it->qty -= o->leaves;
-    --it->count;
+    const std::uint32_t i = lower(o->price);
+    Level& l = levels_[i];
+    if (o->prev) o->prev->next = o->next; else l.head = o->next;
+    if (o->next) o->next->prev = o->prev; else l.tail = o->prev;
+    l.qty -= o->leaves;
+    --l.count;
     o->prev = o->next = nullptr;
-    if (it->count == 0) levels_.erase(it);
+    if (l.count == 0) {
+      const std::uint32_t last = n_ - 1;
+      for (std::uint32_t j = i; j < last; ++j) levels_[j] = levels_[j + 1];
+      n_ = last;
+    }
   }
 
   void fill(Order* o, Qty by) {
-    level_of(o).qty -= by;
+    levels_[lower(o->price)].qty -= by;
     o->leaves -= by;
     o->cum += by;
   }
   void shrink(Order* o, Qty new_leaves) {
-    level_of(o).qty -= o->leaves - new_leaves;
+    levels_[lower(o->price)].qty -= o->leaves - new_leaves;
     o->leaves = new_leaves;
   }
 
  private:
-  // Position of the first level that is not "worse" than p.
-  std::vector<Level>::const_iterator lower(Price p) const noexcept {
-    return std::lower_bound(levels_.begin(), levels_.end(), p, [this](const Level& l, Price v) {
-      return side_ == Side::Buy ? l.price < v : l.price > v;
-    });
+  // Index of the first level that is not "worse" than p (levels are sorted worst -> best).
+  std::uint32_t lower(Price p) const noexcept {
+    std::uint32_t lo = 0, hi = n_;
+    while (lo < hi) {
+      const std::uint32_t mid = lo + (hi - lo) / 2;
+      const bool worse = side_ == Side::Buy ? levels_[mid].price < p : levels_[mid].price > p;
+      if (worse) lo = mid + 1; else hi = mid;
+    }
+    return lo;
   }
-  std::vector<Level>::iterator lower(Price p) noexcept {
-    return std::lower_bound(levels_.begin(), levels_.end(), p, [this](const Level& l, Price v) {
-      return side_ == Side::Buy ? l.price < v : l.price > v;
-    });
-  }
-  Level& level_of(const Order* o) noexcept { return *lower(o->price); }
 
   Side side_;
   std::uint32_t max_;
-  std::vector<Level> levels_;
+  std::uint32_t n_ = 0;
+  std::unique_ptr<Level[]> levels_;
 };
 
 }  // namespace hsmatch::detail
