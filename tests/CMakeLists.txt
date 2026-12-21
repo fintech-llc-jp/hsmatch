@@ -6,3 +6,4 @@ function(hsmatch_add_test name)
 endfunction()
 
 hsmatch_add_test(smoke_test smoke_test.cpp)
+hsmatch_add_test(types_test types_test.cpp)
