@@ -7,3 +7,4 @@ endfunction()
 
 hsmatch_add_test(smoke_test smoke_test.cpp)
 hsmatch_add_test(types_test types_test.cpp)
+hsmatch_add_test(ref_engine_test ref_engine_test.cpp)
