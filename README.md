@@ -69,4 +69,8 @@ A naive reference engine (`tests/ref_engine.hpp`) is the M1 acceptance oracle (i
 
 ## Known limitations
 
-Single client per adapter; no self-trade prevention, GTD or iceberg orders; no sequence-number resend; hsmsg is taken via `add_subdirectory` of a sibling checkout (FetchContent later); no LICENSE file yet.
+Single client per adapter; no self-trade prevention, GTD or iceberg orders; no sequence-number resend; hsmsg is taken via `add_subdirectory` of a sibling checkout (FetchContent later).
+
+## License
+
+Apache-2.0, see `LICENSE` and `NOTICE`.
