@@ -8,13 +8,29 @@
 #include <cstdlib>
 #include <new>
 
+// ThreadSanitizer runtimes (clang's tsan_cxx) define operator new themselves, so
+// the counter cannot be installed there: the allocation tests skip themselves
+// (AllocCounter::available() == false) and the other presets still run them.
+#if defined(__SANITIZE_THREAD__)
+#define HSMATCH_ALLOC_HOOK 0
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define HSMATCH_ALLOC_HOOK 0
+#endif
+#endif
+#ifndef HSMATCH_ALLOC_HOOK
+#define HSMATCH_ALLOC_HOOK 1
+#endif
+
 namespace hsmatch_test {
 inline std::atomic<std::uint64_t> g_alloc_count{0};
 struct AllocCounter {
+  static constexpr bool available() { return HSMATCH_ALLOC_HOOK != 0; }
   static std::uint64_t count() { return g_alloc_count.load(std::memory_order_relaxed); }
 };
 }  // namespace hsmatch_test
 
+#if HSMATCH_ALLOC_HOOK
 void* operator new(std::size_t n) {
   hsmatch_test::g_alloc_count.fetch_add(1, std::memory_order_relaxed);
   if (void* p = std::malloc(n ? n : 1)) return p;
@@ -25,3 +41,4 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete[](void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+#endif

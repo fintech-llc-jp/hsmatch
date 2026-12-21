@@ -18,6 +18,7 @@ struct CountSink {
 }  // namespace
 
 HSMATCH_TEST(no_allocation_over_ten_thousand_mixed_inputs) {
+  if (!hsmatch_test::AllocCounter::available()) return;  // TSan build: operator new cannot be counted
   Engine e(InstrumentConfig{90, 110, 1, 50, 64, 8});
   CountSink sink;
   std::uint64_t rng = 99;

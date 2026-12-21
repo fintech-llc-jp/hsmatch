@@ -174,6 +174,7 @@ HSMATCH_TEST(id_index_full_table_still_finds_and_erases) {
 }
 
 HSMATCH_TEST(no_allocation_after_construction) {
+  if (!AllocCounter::available()) return;  // TSan build: operator new cannot be counted
   OrderPool pool(64);
   LevelBook bids(Side::Buy, 32), asks(Side::Sell, 32);
   IdIndex idx(64);
