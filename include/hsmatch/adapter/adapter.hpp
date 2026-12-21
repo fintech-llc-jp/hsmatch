@@ -8,6 +8,10 @@
 // Outbound: every ExecutionReport / Trade / BookDelta the engine emits, in order,
 //           to the single client; Snapshot on send_snapshot().
 //
+// Back-pressure: with a transport whose full policy is Block (the ShmDuplex
+// default) a client that stops reading can stall poll(); give the server side
+// FullPolicy::Fail (counted in send_failed) or DropOldest if that matters.
+//
 // Single-threaded: poll() and send_snapshot() must be called from one thread.
 // Nothing is silently dropped: an outbound record that cannot be claimed or
 // committed bumps stats().send_failed (the engine has already applied the input).

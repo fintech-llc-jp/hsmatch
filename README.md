@@ -59,6 +59,8 @@ for (;;) adapter.poll(64);          // inputs -> engine -> events back to the cl
 adapter.send_snapshot(10);          // on request; Heartbeats are echoed by poll()
 ```
 
+Give the server-side `ShmDuplex` `FullPolicy::Fail` (or `DropOldest`) if a stalled client must not stall the engine: with the default `Block` policy a client that stops reading can block `poll()`.
+
 `stats()` reports `received`, `sent`, `send_failed` (outbound record lost: transport full or failed), `bad_message`, `unknown_type`; none of them stops the loop.
 
 ## Testing approach
