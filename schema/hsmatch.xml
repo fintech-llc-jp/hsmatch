@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- hsmatch trading messages. Prices are int64 ticks, quantities int64 lots. -->
+<sbe:messageSchema xmlns:sbe="http://fixprotocol.io/2016/sbe"
+                   package="hsmatch.sbe" id="1" version="0" semanticVersion="0.1"
+                   description="hsmatch trading messages" byteOrder="littleEndian">
+  <types>
+    <composite name="messageHeader" description="Message identifiers and length of message root">
+      <type name="blockLength" primitiveType="uint16"/>
+      <type name="templateId" primitiveType="uint16"/>
+      <type name="schemaId" primitiveType="uint16"/>
+      <type name="version" primitiveType="uint16"/>
+    </composite>
+    <composite name="groupSizeEncoding" description="Repeating group dimensions">
+      <type name="blockLength" primitiveType="uint16"/>
+      <type name="numInGroup" primitiveType="uint16"/>
+    </composite>
+    <enum name="Side" encodingType="uint8">
+      <validValue name="Buy">1</validValue>
+      <validValue name="Sell">2</validValue>
+    </enum>
+    <enum name="OrdType" encodingType="uint8">
+      <validValue name="Limit">1</validValue>
+      <validValue name="Market">2</validValue>
+    </enum>
+    <enum name="Tif" encodingType="uint8">
+      <validValue name="Gtc">1</validValue>
+      <validValue name="Ioc">2</validValue>
+      <validValue name="Fok">3</validValue>
+    </enum>
+    <enum name="ExecType" encodingType="uint8">
+      <validValue name="New">1</validValue>
+      <validValue name="Trade">2</validValue>
+      <validValue name="Cancelled">3</validValue>
+      <validValue name="Replaced">4</validValue>
+      <validValue name="Rejected">5</validValue>
+    </enum>
+    <enum name="RejectReason" encodingType="uint8">
+      <validValue name="None">0</validValue>
+      <validValue name="InvalidPrice">1</validValue>
+      <validValue name="InvalidQty">2</validValue>
+      <validValue name="DuplicateClOrdId">3</validValue>
+      <validValue name="UnknownOrder">4</validValue>
+      <validValue name="NoChange">5</validValue>
+      <validValue name="PoolExhausted">6</validValue>
+    </enum>
+  </types>
+
+  <sbe:message name="NewOrder" id="1">
+    <field name="participant" id="1" type="uint32"/>
+    <field name="clOrdId" id="2" type="uint64"/>
+    <field name="side" id="3" type="Side"/>
+    <field name="ordType" id="4" type="OrdType"/>
+    <field name="tif" id="5" type="Tif"/>
+    <field name="price" id="6" type="int64"/>
+    <field name="qty" id="7" type="int64"/>
+    <field name="tsNs" id="8" type="uint64"/>
+  </sbe:message>
+
+  <sbe:message name="ReplaceOrder" id="2">
+    <field name="participant" id="1" type="uint32"/>
+    <field name="origClOrdId" id="2" type="uint64"/>
+    <field name="newClOrdId" id="3" type="uint64"/>
+    <field name="price" id="4" type="int64"/>
+    <field name="qty" id="5" type="int64"/>
+    <field name="tsNs" id="6" type="uint64"/>
+  </sbe:message>
+
+  <sbe:message name="CancelOrder" id="3">
+    <field name="participant" id="1" type="uint32"/>
+    <field name="clOrdId" id="2" type="uint64"/>
+    <field name="tsNs" id="3" type="uint64"/>
+  </sbe:message>
+
+  <sbe:message name="ExecutionReport" id="4">
+    <field name="eventSeq" id="1" type="uint64"/>
+    <field name="participant" id="2" type="uint32"/>
+    <field name="clOrdId" id="3" type="uint64"/>
+    <field name="orderId" id="4" type="uint64"/>
+    <field name="execType" id="5" type="ExecType"/>
+    <field name="rejectReason" id="6" type="RejectReason"/>
+    <field name="side" id="7" type="Side"/>
+    <field name="price" id="8" type="int64"/>
+    <field name="leavesQty" id="9" type="int64"/>
+    <field name="lastQty" id="10" type="int64"/>
+    <field name="lastPrice" id="11" type="int64"/>
+    <field name="cumQty" id="12" type="int64"/>
+    <field name="tsNs" id="13" type="uint64"/>
+  </sbe:message>
+
+  <sbe:message name="BookDelta" id="5">
+    <field name="eventSeq" id="1" type="uint64"/>
+    <field name="side" id="2" type="Side"/>
+    <field name="price" id="3" type="int64"/>
+    <field name="qty" id="4" type="int64"/>
+    <field name="orderCount" id="5" type="uint32"/>
+    <field name="tsNs" id="6" type="uint64"/>
+  </sbe:message>
+
+  <sbe:message name="Trade" id="6">
+    <field name="eventSeq" id="1" type="uint64"/>
+    <field name="price" id="2" type="int64"/>
+    <field name="qty" id="3" type="int64"/>
+    <field name="makerOrderId" id="4" type="uint64"/>
+    <field name="takerOrderId" id="5" type="uint64"/>
+    <field name="takerSide" id="6" type="Side"/>
+    <field name="tsNs" id="7" type="uint64"/>
+  </sbe:message>
+
+  <sbe:message name="Snapshot" id="7">
+    <field name="eventSeq" id="1" type="uint64"/>
+    <group name="bids" id="2" dimensionType="groupSizeEncoding">
+      <field name="price" id="1" type="int64"/>
+      <field name="qty" id="2" type="int64"/>
+      <field name="orders" id="3" type="uint32"/>
+    </group>
+    <group name="asks" id="3" dimensionType="groupSizeEncoding">
+      <field name="price" id="1" type="int64"/>
+      <field name="qty" id="2" type="int64"/>
+      <field name="orders" id="3" type="uint32"/>
+    </group>
+  </sbe:message>
+
+  <sbe:message name="Heartbeat" id="8">
+    <field name="tsNs" id="1" type="uint64"/>
+  </sbe:message>
+</sbe:messageSchema>

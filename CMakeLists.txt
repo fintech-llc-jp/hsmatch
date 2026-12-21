@@ -21,6 +21,13 @@ target_include_directories(hsmatch_core INTERFACE
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_compile_features(hsmatch_core INTERFACE cxx_std_20)
 
+# Generated SBE codecs (committed) + the domain <-> SBE codec. Header-only.
+add_library(hsmatch_schema INTERFACE)
+add_library(hsmatch::schema ALIAS hsmatch_schema)
+target_include_directories(hsmatch_schema SYSTEM INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/schema/generated/cpp>)
+target_link_libraries(hsmatch_schema INTERFACE hsmatch::core)
+
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()
   add_subdirectory(tests)
